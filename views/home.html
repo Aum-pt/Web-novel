@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <title>Home</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <style>
+    body {
+      font-family: "Kanit", sans-serif;
+      margin: 0;
+      padding: 0;
+      background: #fafafa;
+      color: #333;
+      transition: background 0.3s, color 0.3s;
+    }
+
+    body.dark {
+      background: #1e1e1e;
+      color: #e0e0e0;
+    }
+
+    #navbar-container { margin-bottom: 20px; }
+    .container { padding: 20px; }
+    h1 { text-align: center; margin-bottom: 30px; }
+
+    h2 {
+      margin: 30px 0 15px;
+      font-size: 22px;
+      color: #444;
+    }
+
+    body.dark h2 {
+      color: #e0e0e0;
+    }
+
+    .card-grid {
+      display: flex;
+      gap: 20px;
+      overflow-x: auto;
+      padding-bottom: 10px;
+      scrollbar-width: none;     
+      -ms-overflow-style: none;  
+      cursor: grab;
+    }
+    .card-grid::-webkit-scrollbar {
+      display: none; 
+    }
+
+    .card {
+      flex: 0 0 auto;
+      width: 180px;
+      background: white;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+      transition: transform 0.2s ease, background 0.3s, color 0.3s;
+      cursor: pointer;
+    }
+
+    .card:hover { transform: translateY(-5px); }
+    .card img { width: 100%; height: 220px; object-fit: cover; }
+    .card-body { padding: 10px; text-align: center; }
+    .card-title { font-size: 16px; font-weight: bold; margin: 5px 0; }
+    .card-author { font-size: 14px; color: #666; }
+
+    body.dark .card {
+      background: #2a2a2a;
+      color: #e0e0e0;
+    }
+    body.dark .card-author {
+      color: #bbb;
+    }
+  </style>
+</head>
+<body>
+  <div id="navbar-container"></div>
+  <div class="container">
+    <h1>📚 ยินดีต้อนรับสู่ A Little Booky</h1>
+    <div id="novel-categories"></div>
+  </div>
+
+  <script>
+    const currentPage = window.location.pathname;
+
+    fetch("/navbar-main")
+      .then(res => res.text())
+      .then(data => {
+        document.getElementById("navbar-container").innerHTML = data;
+
+        const menuLinks = document.querySelectorAll(".menu a");
+        menuLinks.forEach(link => {
+          if (link.getAttribute("href") === currentPage) link.classList.add("active");
+          else link.classList.remove("active");
+        });
+
+        const profile = document.querySelector(".profile");
+        const dropdown = document.querySelector(".dropdown");
+        if (profile && dropdown) {
+          profile.addEventListener("click", (e) => { e.stopPropagation(); dropdown.classList.toggle("show"); });
+          document.addEventListener("click", () => { dropdown.classList.remove("show"); });
+        }
+
+        const toggleBtn = document.getElementById("darkmode-toggle");
+        function applyTheme(theme) {
+          if (theme === "dark") {
+            document.body.classList.add("dark");
+            toggleBtn.innerHTML = '<i class="fa-regular fa-sun"></i>';
+          } else {
+            document.body.classList.remove("dark");
+            toggleBtn.innerHTML = '<i class="fa-regular fa-moon"></i>';
+          }
+        }
+        const savedTheme = localStorage.getItem("theme") || "light";
+        applyTheme(savedTheme);
+        toggleBtn.addEventListener("click", () => {
+          const currentTheme = document.body.classList.contains("dark") ? "dark" : "light";
+          const newTheme = currentTheme === "dark" ? "light" : "dark";
+          localStorage.setItem("theme", newTheme);
+          applyTheme(newTheme);
+        });
+
+        const script = document.createElement("script");
+        script.type = "module";
+        script.src = "js/search.js";
+        document.body.appendChild(script);
+
+        const s = document.createElement("script");
+        s.src = "/js/chatbot.js";
+        s.defer = true;
+        s.onload = () => { if (window.bootChatbot) window.bootChatbot(); };
+        document.body.appendChild(s);
+      });
+
+    function enableDragScroll(container) {
+      let isDown = false, startX, scrollLeft;
+      container.addEventListener("mousedown", (e) => { isDown = true; startX = e.pageX - container.offsetLeft; scrollLeft = container.scrollLeft; container.style.cursor = "grabbing"; });
+      container.addEventListener("mouseleave", () => { isDown = false; container.style.cursor = "grab"; });
+      container.addEventListener("mouseup", () => { isDown = false; container.style.cursor = "grab"; });
+      container.addEventListener("mousemove", (e) => { if (!isDown) return; e.preventDefault(); const x = e.pageX - container.offsetLeft; const walk = (x - startX) * 2; container.scrollLeft = scrollLeft - walk; });
+    }
+
+    Promise.all([
+      fetch("/novels.json").then(res => res.json()),
+      Promise.resolve(JSON.parse(localStorage.getItem("myBooks")) || [])
+    ])
+    .then(([data, myBooks]) => {
+      const categoriesContainer = document.getElementById("novel-categories");
+      const categories = {};
+      const allNovels = [...data.novels, ...myBooks.map((b, index) => ({
+        id: "local-" + index,
+        title: b.title,
+        author: b.author,
+        category: b.category || "อื่นๆ",
+        Image: b.cover,
+        price: b.price || 0
+      }))];
+
+      allNovels.forEach(novel => {
+        if (!categories[novel.category]) categories[novel.category] = [];
+        categories[novel.category].push(novel);
+      });
+
+      const sortedCategories = Object.keys(categories).sort((a,b)=>{
+        if(a==="ฟรี") return -1; if(b==="ฟรี") return 1; return a.localeCompare(b);
+      });
+
+      sortedCategories.forEach(cat => {
+        const catDiv = document.createElement("div");
+        const catTitle = document.createElement("h2"); catTitle.textContent = cat; catDiv.appendChild(catTitle);
+
+        const cardGrid = document.createElement("div"); cardGrid.className = "card-grid";
+        enableDragScroll(cardGrid);
+
+        categories[cat].forEach(novel => {
+          const card = document.createElement("div"); card.className = "card";
+          card.innerHTML = `
+            <img src="${novel.Image}" alt="${novel.title}">
+            <div class="card-body">
+              <div class="card-title">${novel.title}</div>
+              <div class="card-author">${novel.author}</div>
+            </div>
+          `;
+          card.addEventListener("click", () => {
+            let history = JSON.parse(localStorage.getItem("readingHistory")) || [];
+            const now = Date.now();
+            const existing = history.find(item => item.id === novel.id);
+            if (existing) { existing.lastRead = now; }
+            else { history.push({...novel, lastRead: now}); }
+            localStorage.setItem("readingHistory", JSON.stringify(history));
+
+            window.location.href = "/detail?id=" + novel.id;
+          });
+          cardGrid.appendChild(card);
+        });
+
+        catDiv.appendChild(cardGrid);
+        categoriesContainer.appendChild(catDiv);
+      });
+    });
+  </script>
+</body>
+</html>

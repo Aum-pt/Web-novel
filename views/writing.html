@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+  <meta charset="UTF-8">
+  <title>Writing</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <style>
+    /* ใส่สไตล์ Dark Mode ถ้าจำเป็น เช่น background, สีข้อความ */
+    body {
+      transition: background 0.3s, color 0.3s;
+    }
+
+    body.dark {
+      background: #1e1e1e;
+      color: #e0e0e0;
+    }
+
+    /* เปลี่ยนเส้นใต้หัวข้อ Writing เป็นสีขาวใน dark mode */
+    body.dark section>div.border-b-2 {
+      border-color: #fff;
+    }
+
+    body.dark input {
+      color: #000;
+    }
+  </style>
+</head>
+
+<body id="main-body" class="bg-pink-50 dark:bg-gray-900 dark:text-white transition-colors duration-300">
+
+  <div id="navbar-container"></div>
+
+  <!-- หัวข้อ -->
+  <section class="px-6 py-6">
+    <div class="relative max-w-4xl mx-auto border-b-2 border-gray-800 pb-2 flex items-center justify-center">
+      <h1 class="text-2xl font-bold font-serif text-center">Writing</h1>
+    </div>
+  </section>
+
+  <!-- รายการหนังสือ -->
+  <section class="max-w-4xl mx-auto px-6">
+    <h2 class="font-bold text-lg mb-4">รายการหนังสือ</h2>
+    <div id="book-list" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-6"></div>
+  </section>
+
+  <script>
+    const currentPage = window.location.pathname;
+
+    // โหลด navbar
+    fetch("/navbar-main")
+      .then(response => response.text())
+      .then(data => {
+        document.getElementById("navbar-container").innerHTML = data;
+
+        // Active menu
+        const menuLinks = document.querySelectorAll(".menu a");
+        menuLinks.forEach(link => {
+          if (link.getAttribute("href") === currentPage) {
+            link.classList.add("active");
+          } else {
+            link.classList.remove("active");
+          }
+        });
+
+        // Profile dropdown
+        const profile = document.querySelector(".profile");
+        const dropdown = document.querySelector(".dropdown");
+        if (profile && dropdown) {
+          profile.addEventListener("click", (e) => {
+            e.stopPropagation();
+            dropdown.classList.toggle("show");
+          });
+          document.addEventListener("click", () => {
+            dropdown.classList.remove("show");
+          });
+        }
+
+        // หลัง navbar โหลดแล้ว ให้ bind theme script หรือ code toggle ตรงนี้เลย
+        initThemeToggle();
+
+        // โหลด search.js หลังจาก navbar โหลดเสร็จ
+        const script = document.createElement("script");
+        script.type = "module";
+        script.src = "js/search.js";
+        document.body.appendChild(script);
+
+        // โหลด chatbot.js
+          const s = document.createElement("script");
+          s.src = "/js/chatbot.js";
+          s.defer = true;
+          s.onload = () => {
+            if (window.bootChatbot) window.bootChatbot();
+          };
+          document.body.appendChild(s);
+      })
+      .catch(err => console.error("โหลด Navbar ไม่ได้:", err));
+
+    // ฟังก์ชันสำหรับ theme toggle
+    function applyTheme(theme) {
+      const toggleBtn = document.getElementById("darkmode-toggle");
+      if (theme === "dark") {
+        document.body.classList.add("dark");
+        if (toggleBtn) toggleBtn.innerHTML = '<i class="fa-regular fa-sun"></i>';
+      } else {
+        document.body.classList.remove("dark");
+        if (toggleBtn) toggleBtn.innerHTML = '<i class="fa-regular fa-moon"></i>';
+      }
+    }
+
+    function initThemeToggle() {
+      const toggleBtn = document.getElementById("darkmode-toggle");
+      if (!toggleBtn) {
+        console.warn("toggleBtn not found");
+      }
+      const savedTheme = localStorage.getItem("theme") || "light";
+      applyTheme(savedTheme);
+
+      // ใช้ event delegation หรือ เช็คปุ่มนี้ทุกครั้ง
+      document.body.addEventListener("click", function (e) {
+        // ถ้า click ที่ toggleBtn หรือลูกของมัน
+        if (e.target.closest && e.target.closest("#darkmode-toggle")) {
+          const currentTheme = document.body.classList.contains("dark") ? "dark" : "light";
+          const newTheme = currentTheme === "dark" ? "light" : "dark";
+          localStorage.setItem("theme", newTheme);
+          applyTheme(newTheme);
+        }
+      });
+    }
+
+    // โค้ดสำหรับ renderBooks เหมือนเดิม
+    document.addEventListener("DOMContentLoaded", () => {
+      const bookList = document.getElementById("book-list");
+      let books = JSON.parse(localStorage.getItem("myBooks") || "[]");
+
+      function renderBooks() {
+        bookList.innerHTML = "";
+
+        if (books.length === 0) {
+          bookList.innerHTML = `
+            <div class="w-40 h-52 flex items-center justify-center border-2 border-dashed border-gray-400 rounded-md cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 transition"
+                 onclick="window.location.href='/add-book'">
+              <span class="text-5xl font-bold text-gray-600 dark:text-gray-300">+</span>
+            </div>
+          `;
+        } else {
+          books.forEach((book, index) => {
+            const card = document.createElement("div");
+            card.className = "w-40 text-center relative";
+            card.innerHTML = `
+              <button class="absolute -top-2 -right-2 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs shadow hover:bg-red-600 delete-btn" data-index="${index}">✕</button>
+              <img src="${book.cover}" alt="book cover" class="w-full h-52 object-cover rounded-md shadow">
+              <p class="mt-2 font-semibold text-gray-700 dark:text-gray-200 truncate">${book.title}</p>
+            `;
+            bookList.appendChild(card);
+          });
+
+          const addBtn = document.createElement("div");
+          addBtn.className = "w-40 h-52 flex items-center justify-center border-2 border-dashed border-gray-400 rounded-md cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 transition";
+          addBtn.innerHTML = `<span class="text-5xl font-bold text-gray-600 dark:text-gray-300">+</span>`;
+          addBtn.onclick = () => window.location.href = "/add-book";
+          bookList.appendChild(addBtn);
+
+          document.querySelectorAll(".delete-btn").forEach(btn => {
+            btn.addEventListener("click", (e) => {
+              e.stopPropagation();
+              const index = btn.getAttribute("data-index");
+              books.splice(index, 1);
+              localStorage.setItem("myBooks", JSON.stringify(books));
+              renderBooks();
+            });
+          });
+        }
+      }
+
+      renderBooks();
+    });
+  </script>
+
+</body>
+
+</html>
